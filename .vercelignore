@@ -1,0 +1,11 @@
+.env
+.env.*
+.env*.local
+node_modules
+.next
+.git
+.cursor
+*.jpg
+owner_vid_*.jpg
+frame_*.jpg
+scripts/push-vercel-env-once.mjs
