@@ -51,6 +51,7 @@ const extensions = {
   dashboardExtra: {
     noDataYet: "No data yet",
     noDataDesc: "Your account activity will appear here once you start using the platform.",
+    loadingSection: "Loading section",
   },
   processFlow: {
     badge: "How It Works",

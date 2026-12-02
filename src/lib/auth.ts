@@ -33,6 +33,8 @@ async function findLoginUser(email: string) {
           role: true,
           emailVerified: true,
           status: true,
+          kycRequired: true,
+          kycStatus: true,
         },
       });
     } catch (error) {
@@ -115,6 +117,8 @@ export const authOptions: NextAuthOptions = {
           name: user.name,
           role: user.role,
           emailVerified: true,
+          kycRequired: Boolean(user.kycRequired),
+          kycStatus: user.kycStatus,
         };
       },
     }),
@@ -175,10 +179,12 @@ export const authOptions: NextAuthOptions = {
         token.id = user.id;
         token.role = user.role ?? "USER";
         token.emailVerified = Boolean(user.emailVerified);
+        token.kycRequired = Boolean(user.kycRequired);
+        token.kycStatus = user.kycStatus;
       } else if (trigger === "update" && token.sub) {
         const dbUser = await prisma.user.findUnique({
           where: { id: token.sub },
-          select: { id: true, role: true, emailVerified: true, status: true },
+          select: { id: true, role: true, emailVerified: true, status: true, kycRequired: true, kycStatus: true },
         });
         if (!dbUser || dbUser.status === "SUSPENDED") {
           // Invalidate privileged claims; next request will fail auth guards.
@@ -190,6 +196,8 @@ export const authOptions: NextAuthOptions = {
         token.id = dbUser.id;
         token.role = dbUser.role;
         token.emailVerified = !!dbUser.emailVerified;
+        token.kycRequired = Boolean(dbUser.kycRequired);
+        token.kycStatus = dbUser.kycStatus;
       }
 
       return stripJwtBloat(token as Record<string, unknown>) as typeof token;
@@ -199,6 +207,10 @@ export const authOptions: NextAuthOptions = {
         session.user.id = token.id as string;
         session.user.role = (token.role as "USER" | "ADMIN") ?? "USER";
         session.user.emailVerified = Boolean(token.emailVerified);
+        if ("kycRequired" in token) {
+          session.user.kycRequired = Boolean(token.kycRequired);
+          session.user.kycStatus = typeof token.kycStatus === "string" ? token.kycStatus : undefined;
+        }
         // Profile image is loaded from /api/dashboard/profile/image — never from cookie
         session.user.image = null;
       }

@@ -120,6 +120,7 @@ export default function DashboardSidebar() {
       <Link
         key={item.href}
         href={item.href}
+        prefetch
         onClick={() => {
           setQuery("");
           closeSidebar();

@@ -54,6 +54,7 @@ export default function DashboardMobileNav() {
             <Link
               key={tab.href}
               href={tab.href}
+              prefetch
               className={cn("dash-mobile-nav-item", active && "dash-mobile-nav-item-active")}
               aria-current={active ? "page" : undefined}
             >

@@ -22,12 +22,19 @@ export default async function DashboardLayout({ children }: { children: React.Re
     redirect("/admin");
   }
 
-  const kyc = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { kycRequired: true, kycStatus: true },
-  });
-  if (kyc && isKycBlockingAccess(kyc)) {
-    redirect("/kyc");
+  const kycOnSession = typeof session.user.kycRequired === "boolean";
+  if (kycOnSession) {
+    if (isKycBlockingAccess(session.user)) {
+      redirect("/kyc");
+    }
+  } else {
+    const kyc = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { kycRequired: true, kycStatus: true },
+    });
+    if (kyc && isKycBlockingAccess(kyc)) {
+      redirect("/kyc");
+    }
   }
 
   return <DashboardShell session={session}>{children}</DashboardShell>;

@@ -9,6 +9,8 @@ declare module "next-auth" {
       image?: string | null;
       role: "USER" | "ADMIN";
       emailVerified: boolean;
+      kycRequired?: boolean;
+      kycStatus?: string;
     };
   }
 
@@ -16,6 +18,8 @@ declare module "next-auth" {
     role?: "USER" | "ADMIN";
     emailVerified?: boolean;
     image?: string | null;
+    kycRequired?: boolean;
+    kycStatus?: string;
   }
 }
 
@@ -24,5 +28,7 @@ declare module "next-auth/jwt" {
     id: string;
     role: "USER" | "ADMIN";
     emailVerified: boolean;
+    kycRequired?: boolean;
+    kycStatus?: string;
   }
 }
