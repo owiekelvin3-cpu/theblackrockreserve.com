@@ -106,39 +106,24 @@ function withDirectConnectionSettings(url: string) {
   return result;
 }
 
-/** Derive Supabase direct host (5432) from a pooler URL when DIRECT_URL is missing or wrong. */
+function isSupabaseIpv6DirectHost(url: string) {
+  return /db\.[a-z0-9]+\.supabase\.co/i.test(url);
+}
+
+/** Prefer the IPv4 session pooler. db.[ref].supabase.co is IPv6-only and fails on Vercel. */
 function deriveSupabaseDirectUrl(poolerUrl: string): string | null {
-  try {
-    const normalized = poolerUrl.replace(/^postgresql:/i, "postgres:");
-    const url = new URL(normalized);
-
-    if (!isPoolerUrl(poolerUrl)) return null;
-
-    const user = decodeURIComponent(url.username);
-    let projectRef: string | null = null;
-    if (user.startsWith("postgres.") && user.length > "postgres.".length) {
-      projectRef = user.slice("postgres.".length);
-    }
-    if (!projectRef) return null;
-
-    url.hostname = `db.${projectRef}.supabase.co`;
-    url.port = "5432";
-    url.searchParams.delete("pgbouncer");
-    if (!url.searchParams.has("sslmode")) {
-      url.searchParams.set("sslmode", "require");
-    }
-
-    return url.toString().replace(/^postgres:/i, "postgresql:");
-  } catch {
-    return null;
-  }
+  return deriveSessionPoolerUrl(poolerUrl);
 }
 
 function resolveDirectDatabaseUrl(): string {
   const direct = process.env.DIRECT_URL?.trim();
   const databaseUrl = process.env.DATABASE_URL?.trim();
 
-  if (direct && isUsableForInteractiveTransactions(direct)) {
+  if (
+    direct &&
+    isUsableForInteractiveTransactions(direct) &&
+    !isSupabaseIpv6DirectHost(direct)
+  ) {
     return withDirectConnectionSettings(stripTransactionPoolerParams(direct));
   }
 
@@ -162,7 +147,7 @@ function resolveDirectDatabaseUrl(): string {
     return withDirectConnectionSettings(derived);
   }
 
-  if (direct) {
+  if (direct && !isSupabaseIpv6DirectHost(direct)) {
     console.warn(
       "[prisma] DIRECT_URL may not support interactive transactions. Prefer port 5432 (session pooler or direct host), not 6543."
     );
