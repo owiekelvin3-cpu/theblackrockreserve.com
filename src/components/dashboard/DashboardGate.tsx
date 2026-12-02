@@ -2,7 +2,7 @@
 
 import { useSession } from "next-auth/react";
 import EmptyState from "@/components/dashboard/EmptyState";
-import Skeleton from "@/components/ui/Skeleton";
+import DashboardPageLoader from "@/components/dashboard/DashboardPageLoader";
 import { useI18n } from "@/components/providers/I18nProvider";
 
 interface DashboardGateProps {
@@ -30,12 +30,7 @@ export default function DashboardGate({
   const resolvedDescription = emptyDescription ?? t("dashboardExtra.noDataDesc");
 
   if (status === "loading" || isLoading) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-40 w-full rounded-2xl" />
-        <Skeleton className="h-64 w-full rounded-2xl" />
-      </div>
-    );
+    return <DashboardPageLoader />;
   }
 
   if (status === "unauthenticated") {

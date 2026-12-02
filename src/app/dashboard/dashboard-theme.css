@@ -6082,98 +6082,109 @@ html.tx-member-transfer-scroll-lock {
 .dash-nav-progress {
   pointer-events: none;
   position: fixed;
-  inset: 0;
-  z-index: 80;
-}
-
-.dash-nav-progress-bar {
-  position: absolute;
   top: 0;
   left: 0;
-  height: 2px;
-  background: linear-gradient(90deg, #ff8c42 0%, #ff5f05 55%, #fff 100%);
-  box-shadow: 0 0 12px rgba(255, 95, 5, 0.55);
-  transition: width 0.22s ease-out;
-}
-
-.dash-nav-progress-veil {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem;
-  background: rgba(10, 10, 12, 0.28);
-  backdrop-filter: blur(6px);
+  right: 0;
+  z-index: 90;
+  height: 3px;
 }
 
 @media (min-width: 1024px) {
-  .dash-nav-progress-veil {
+  .dash-nav-progress {
     left: 260px;
   }
 }
 
-.dash-nav-progress-card {
+.dash-nav-progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, #ff8c42 0%, #ff5f05 60%, #ffd0b5 100%);
+  box-shadow: 0 0 16px rgba(255, 95, 5, 0.55);
+  transition: width 0.2s ease-out;
+}
+
+.dash-route-loading {
+  display: grid;
+  place-items: center;
+  min-height: min(52vh, 420px);
+  padding: 2.5rem 1rem 3rem;
+}
+
+.dash-route-loading-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.85rem;
-  min-width: 168px;
-  padding: 1.35rem 1.5rem 1.2rem;
-  border-radius: 1.15rem;
-  background: linear-gradient(180deg, rgba(28, 28, 32, 0.96), rgba(16, 16, 18, 0.96));
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+  gap: 1rem;
+  width: min(100%, 280px);
 }
 
-.dash-nav-progress-mark {
+.dash-route-loading-ring {
   display: grid;
   place-items: center;
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: 1rem;
+  width: 4.25rem;
+  height: 4.25rem;
+  border-radius: 1.2rem;
   background: rgba(255, 95, 5, 0.1);
-  box-shadow: 0 0 0 1px rgba(255, 95, 5, 0.18);
-  animation: dash-nav-progress-pulse 1.15s ease-in-out infinite;
+  box-shadow: 0 0 0 1px rgba(255, 95, 5, 0.2);
+  animation: dash-route-loading-pulse 1.2s ease-in-out infinite;
 }
 
-.dash-nav-progress-label {
-  margin: 0;
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+.dash-route-loading-label {
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--text-secondary, rgba(255, 255, 255, 0.7));
 }
 
-[data-theme="light"] .dash-nav-progress-veil {
-  background: rgba(232, 235, 240, 0.45);
+.dash-route-loading-track {
+  display: block;
+  width: 100%;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
 }
 
-[data-theme="light"] .dash-nav-progress-card {
-  background: linear-gradient(180deg, #ffffff, #f4f6fa);
-  border-color: rgba(15, 20, 25, 0.08);
+.dash-route-loading-fill {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff8c42, #ff5f05);
+  animation: dash-route-loading-slide 1s ease-in-out infinite;
 }
 
-[data-theme="light"] .dash-nav-progress-label {
-  color: rgba(15, 20, 25, 0.7);
+[data-theme="light"] .dash-route-loading-track {
+  background: rgba(15, 20, 25, 0.08);
 }
 
-@keyframes dash-nav-progress-pulse {
+[data-theme="light"] .dash-route-loading-ring {
+  background: rgba(255, 95, 5, 0.08);
+}
+
+@keyframes dash-route-loading-pulse {
   0%,
   100% {
     transform: scale(1);
-    box-shadow: 0 0 0 1px rgba(255, 95, 5, 0.18);
   }
   50% {
-    transform: scale(1.05);
-    box-shadow: 0 0 0 6px rgba(255, 95, 5, 0.08);
+    transform: scale(1.06);
+  }
+}
+
+@keyframes dash-route-loading-slide {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(320%);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .dash-nav-progress-bar,
-  .dash-nav-progress-mark {
+  .dash-route-loading-ring,
+  .dash-route-loading-fill {
     animation: none !important;
     transition: none !important;
   }

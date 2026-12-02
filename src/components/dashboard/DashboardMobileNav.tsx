@@ -8,6 +8,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useDashboardLayout } from "@/components/dashboard/DashboardLayoutContext";
 import { useI18n } from "@/components/providers/I18nProvider";
+import { beginDashboardNavigation } from "@/lib/dashboard-nav";
 
 const tabs = [
   { href: "/dashboard", labelKey: "nav.home", icon: LayoutDashboard, match: (p: string) => p === "/dashboard" },
@@ -55,6 +56,9 @@ export default function DashboardMobileNav() {
               key={tab.href}
               href={tab.href}
               prefetch
+              onClick={() => {
+                if (!active) beginDashboardNavigation();
+              }}
               className={cn("dash-mobile-nav-item", active && "dash-mobile-nav-item-active")}
               aria-current={active ? "page" : undefined}
             >

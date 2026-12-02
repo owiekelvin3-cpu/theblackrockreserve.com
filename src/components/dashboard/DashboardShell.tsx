@@ -1,6 +1,5 @@
 "use client";
 
-import { Suspense } from "react";
 import type { Session } from "next-auth";
 import { SessionProvider } from "next-auth/react";
 import DashboardSidebar from "@/components/dashboard/DashboardSidebar";
@@ -25,9 +24,7 @@ export default function DashboardShell({
         <ProfileImageProvider>
         <FrozenAccountProvider>
         <div className="dash-layout min-h-[100dvh] overflow-x-hidden">
-          <Suspense fallback={null}>
-            <DashboardNavProgress />
-          </Suspense>
+          <DashboardNavProgress />
           <DashboardSidebar />
           <div className="lg:ml-[260px] min-h-[100dvh] flex flex-col">
             <main className="flex-1 px-4 pt-1 pb-4 sm:p-6 lg:p-8 lg:pt-8 max-w-[1500px] w-full mx-auto dash-main-pad">

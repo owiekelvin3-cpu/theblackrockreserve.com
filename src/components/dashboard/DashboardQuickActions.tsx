@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Wallet, ArrowUpFromLine, Send, LineChart } from "lucide-react";
 import { useI18n } from "@/components/providers/I18nProvider";
+import { beginDashboardNavigation } from "@/lib/dashboard-nav";
 
 const actions = [
   { href: "/dashboard/deposit", labelKey: "nav.deposit", icon: Wallet },
@@ -17,7 +18,13 @@ export default function DashboardQuickActions() {
   return (
     <div className="dash-quick-actions" role="navigation" aria-label={t("dashboard.quickActions")}>
       {actions.map((action) => (
-        <Link key={action.href} href={action.href} prefetch className="dash-quick-action">
+        <Link
+          key={action.href}
+          href={action.href}
+          prefetch
+          onClick={() => beginDashboardNavigation()}
+          className="dash-quick-action"
+        >
           <span className="dash-quick-action-icon" aria-hidden>
             <action.icon size={20} strokeWidth={1.75} />
           </span>

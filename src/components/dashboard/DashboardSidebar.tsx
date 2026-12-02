@@ -20,6 +20,7 @@ import { useProfileImage } from "@/components/providers/ProfileImageProvider";
 import { useChat } from "@/components/providers/ChatProvider";
 import { useFrozenAccount } from "@/components/dashboard/FrozenAccountProvider";
 import InstallAppPrompt from "@/components/pwa/InstallAppPrompt";
+import { beginDashboardNavigation } from "@/lib/dashboard-nav";
 
 const mainNav = [
   { href: "/dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard, badge: null },
@@ -122,6 +123,7 @@ export default function DashboardSidebar() {
         href={item.href}
         prefetch
         onClick={() => {
+          if (pathname !== item.href) beginDashboardNavigation();
           setQuery("");
           closeSidebar();
         }}

@@ -1,18 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
-import AppIconMark from "@/components/ui/AppIconMark";
-import { useI18n } from "@/components/providers/I18nProvider";
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { beginDashboardNavigation, subscribeDashboardNavigation } from "@/lib/dashboard-nav";
 
-function isDashboardInternalHref(href: string, currentPath: string) {
+function shouldTrackHref(href: string, currentPath: string) {
   try {
     const url = new URL(href, window.location.origin);
     if (url.origin !== window.location.origin) return false;
     if (!url.pathname.startsWith("/dashboard")) return false;
-    const next = `${url.pathname}${url.search}`;
-    const here = `${currentPath}${window.location.search}`;
-    return next !== here;
+    return url.pathname !== currentPath;
   } catch {
     return false;
   }
@@ -20,80 +17,76 @@ function isDashboardInternalHref(href: string, currentPath: string) {
 
 export default function DashboardNavProgress() {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const { t } = useI18n();
-  const [active, setActive] = useState(false);
+  const [visible, setVisible] = useState(false);
   const [progress, setProgress] = useState(0);
-  const hideTimer = useRef<number>(0);
-  const tickTimer = useRef<number>(0);
-  const routeKey = `${pathname}?${searchParams.toString()}`;
-
-  const start = useCallback(() => {
-    window.clearTimeout(hideTimer.current);
-    window.clearInterval(tickTimer.current);
-    setActive(true);
-    setProgress(14);
-    tickTimer.current = window.setInterval(() => {
-      setProgress((value) => {
-        if (value >= 86) return value;
-        return value + Math.max(1.2, (88 - value) * 0.08);
-      });
-    }, 180);
-  }, []);
-
-  const finish = useCallback(() => {
-    window.clearInterval(tickTimer.current);
-    setProgress(100);
-    hideTimer.current = window.setTimeout(() => {
-      setActive(false);
-      setProgress(0);
-    }, 280);
-  }, []);
+  const pendingRef = useRef(false);
+  const startedOnRef = useRef(pathname);
+  const tickRef = useRef(0);
+  const hideRef = useRef(0);
 
   useEffect(() => {
-    const onPointer = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.button !== 0) return;
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const start = () => {
+      window.clearInterval(tickRef.current);
+      window.clearTimeout(hideRef.current);
+      pendingRef.current = true;
+      startedOnRef.current = pathname;
+      setVisible(true);
+      setProgress(18);
+      tickRef.current = window.setInterval(() => {
+        setProgress((value) => (value >= 82 ? value : value + Math.max(0.8, (84 - value) * 0.07)));
+      }, 160);
+    };
+
+    const unsubscribe = subscribeDashboardNavigation(start);
+
+    const onClick = (event: MouseEvent) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const anchor = (event.target as HTMLElement | null)?.closest("a[href]");
       if (!(anchor instanceof HTMLAnchorElement)) return;
       if (anchor.target && anchor.target !== "_self") return;
-      if (anchor.hasAttribute("download")) return;
       const href = anchor.getAttribute("href");
-      if (!href || href.startsWith("#")) return;
-      if (isDashboardInternalHref(href, pathname)) start();
+      if (!href || !shouldTrackHref(href, pathname)) return;
+      beginDashboardNavigation();
     };
 
-    document.addEventListener("click", onPointer, true);
-    return () => document.removeEventListener("click", onPointer, true);
-  }, [pathname, start]);
-
-  useEffect(() => {
-    finish();
+    document.addEventListener("click", onClick, true);
     return () => {
-      window.clearTimeout(hideTimer.current);
-      window.clearInterval(tickTimer.current);
+      unsubscribe();
+      document.removeEventListener("click", onClick, true);
     };
-  }, [routeKey, finish]);
+  }, [pathname]);
 
   useEffect(() => {
-    if (!active) return;
-    const maxWait = window.setTimeout(finish, 8000);
-    return () => window.clearTimeout(maxWait);
-  }, [active, finish]);
+    if (!pendingRef.current) return;
+    if (pathname === startedOnRef.current) return;
 
-  if (!active) return null;
+    pendingRef.current = false;
+    window.clearInterval(tickRef.current);
+    setProgress(100);
+    hideRef.current = window.setTimeout(() => {
+      setVisible(false);
+      setProgress(0);
+    }, 220);
+
+    return () => window.clearTimeout(hideRef.current);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const maxWait = window.setTimeout(() => {
+      pendingRef.current = false;
+      window.clearInterval(tickRef.current);
+      setVisible(false);
+      setProgress(0);
+    }, 8000);
+    return () => window.clearTimeout(maxWait);
+  }, [visible]);
+
+  if (!visible) return null;
 
   return (
-    <div className="dash-nav-progress" aria-live="polite" aria-busy="true">
-      <div className="dash-nav-progress-bar" style={{ width: `${progress}%` }} />
-      <div className="dash-nav-progress-veil">
-        <div className="dash-nav-progress-card">
-          <div className="dash-nav-progress-mark">
-            <AppIconMark size={36} />
-          </div>
-          <p className="dash-nav-progress-label">{t("dashboardExtra.loadingSection")}</p>
-        </div>
-      </div>
+    <div className="dash-nav-progress" aria-hidden>
+      <div className="dash-nav-progress-bar" style={{ width: `${Math.min(progress, 100)}%` }} />
     </div>
   );
 }
