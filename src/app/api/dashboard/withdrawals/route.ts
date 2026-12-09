@@ -15,7 +15,6 @@ import {
   getWithdrawalScriptSettings,
   findActiveScriptCycleWithdrawal,
   isWithdrawalScriptCycleComplete,
-  repairScriptCycleWithdrawalState,
   allowsNewWithdrawalAfterBankDecline,
   attachImfClearanceForThirdScriptLeg,
 } from "@/lib/withdrawal-script";
@@ -37,57 +36,50 @@ import { buildWithdrawalReceiptData } from "@/lib/withdrawal-receipt";
 import { invalidateAdminCaches } from "@/lib/admin-cache";
 import { ensureWithdrawalScriptSchema, isWithdrawalSchemaError } from "@/lib/withdrawal-script-schema";
 import { Prisma } from "@prisma/client";
-import QRCode from "qrcode";
 
-export async function GET() {
-  const userId = await getSessionUserId();
-  if (!userId) return unauthorizedResponse();
+const withdrawalListSelect = {
+  id: true,
+  accountId: true,
+  method: true,
+  amountUsd: true,
+  assignedChargeAmount: true,
+  destination: true,
+  destinationExtra: true,
+  note: true,
+  status: true,
+  scriptPhase: true,
+  reviewNote: true,
+  createdAt: true,
+  chargePayment: {
+    select: {
+      id: true,
+      status: true,
+      amountUsd: true,
+      paymentMethod: true,
+      txHash: true,
+      proofNote: true,
+      paidAt: true,
+      createdAt: true,
+    },
+  },
+  imfClearancePayment: {
+    select: {
+      id: true,
+      status: true,
+      amountUsd: true,
+    },
+  },
+} as const;
 
-  try {
-    const scriptSettingsEarly = await getWithdrawalScriptSettings();
-    if (scriptSettingsEarly.enabled) {
-      await repairScriptCycleWithdrawalState(userId);
-    }
-
-    const [accounts, withdrawals, userCharge, depositSettings, scriptSettings, dbUser] = await Promise.all([
+async function loadWithdrawalInfo(userId: string) {
+  const [accounts, withdrawals, userCharge, depositSettings, scriptSettings, dbUser, activeFreeze] =
+    await Promise.all([
       getFundSourceAccounts(userId),
       prisma.withdrawalRequest.findMany({
         where: { userId },
         orderBy: { createdAt: "desc" },
         take: 20,
-        select: {
-          id: true,
-          accountId: true,
-          method: true,
-          amountUsd: true,
-          assignedChargeAmount: true,
-          destination: true,
-          destinationExtra: true,
-          note: true,
-          status: true,
-          scriptPhase: true,
-          reviewNote: true,
-          createdAt: true,
-          chargePayment: {
-            select: {
-              id: true,
-              status: true,
-              amountUsd: true,
-              paymentMethod: true,
-              txHash: true,
-              proofNote: true,
-              paidAt: true,
-              createdAt: true,
-            },
-          },
-          imfClearancePayment: {
-            select: {
-              id: true,
-              status: true,
-              amountUsd: true,
-            },
-          },
-        },
+        select: withdrawalListSelect,
       }),
       getActiveUserWithdrawalCharge(userId),
       getPublicDepositSettings(),
@@ -96,73 +88,72 @@ export async function GET() {
         where: { id: userId },
         select: { withdrawalScriptStep: true },
       }),
+      getActiveAccountFreeze(userId),
     ]);
 
-    const activeFreeze = await getActiveAccountFreeze(userId);
-    const accountFreeze = activeFreeze
-      ? {
-          isFrozen: true,
-          reason: activeFreeze.reason,
-          freezeType: activeFreeze.freezeType,
-          freezeTypeLabel: FREEZE_TYPE_LABELS[activeFreeze.freezeType],
-          frozenAt: activeFreeze.frozenAt.toISOString(),
-          withdrawalsBlocked: isWithdrawalBlocked(activeFreeze.freezeType),
-        }
-      : null;
-
-    const activeCycle = scriptSettings.enabled
-      ? await findActiveScriptCycleWithdrawal(userId)
-      : null;
-
-    let chargeQrCodeDataUrl = "";
-    if (depositSettings.bitcoinWalletAddress) {
-      try {
-        chargeQrCodeDataUrl = await QRCode.toDataURL(`bitcoin:${depositSettings.bitcoinWalletAddress}`, {
-          width: 200,
-          margin: 2,
-          color: { dark: "#FF5F05", light: "#0F0F0F" },
-        });
-      } catch {
-        /* ignore qr errors */
+  const accountFreeze = activeFreeze
+    ? {
+        isFrozen: true,
+        reason: activeFreeze.reason,
+        freezeType: activeFreeze.freezeType,
+        freezeTypeLabel: FREEZE_TYPE_LABELS[activeFreeze.freezeType],
+        frozenAt: activeFreeze.frozenAt.toISOString(),
+        withdrawalsBlocked: isWithdrawalBlocked(activeFreeze.freezeType),
       }
+    : null;
+
+  const userStep = dbUser?.withdrawalScriptStep ?? 0;
+  const latest = withdrawals[0] ?? null;
+  let activeCycle: (typeof withdrawals)[number] | null = null;
+  if (scriptSettings.enabled && latest && latest.status !== "APPROVED" && latest.status !== "REJECTED") {
+    const cycleComplete = isWithdrawalScriptCycleComplete(latest, userStep);
+    const phaseActive = latest.scriptPhase !== "NONE" && latest.scriptPhase !== "SCRIPT_COMPLETE";
+    if (
+      !cycleComplete &&
+      (latest.status === "AWAITING_CHARGE_PAYMENT" ||
+        latest.status === "PENDING" ||
+        phaseActive ||
+        latest.scriptPhase === "SCRIPT_COMPLETE" ||
+        latest.scriptPhase === "BANK_REJECTED")
+    ) {
+      activeCycle = latest;
     }
+  }
 
-    return NextResponse.json({
-      accounts,
-      userCharge: userCharge
-        ? {
-            chargeType: userCharge.chargeType,
-            amountUsd: userCharge.amountUsd,
-            percentage: userCharge.percentage,
-            summary: formatWithdrawalChargeSummary(userCharge, formatCurrency),
-            updatedAt: userCharge.updatedAt.toISOString(),
-          }
-        : null,
-      chargePaymentMethods: {
-        bitcoinWalletAddress: depositSettings.bitcoinWalletAddress,
-        bitcoinPurchaseLink: depositSettings.bitcoinPurchaseLink,
-        depositInstructions: depositSettings.depositInstructions,
-        qrCodeDataUrl: chargeQrCodeDataUrl,
-      },
-      withdrawals: withdrawals.map((w) => {
-        const userStep = dbUser?.withdrawalScriptStep ?? 0;
-        const scriptStage = scriptSettings.enabled
-          ? resolveWithdrawalScriptStage({
-              userStep,
-              withdrawal: w,
-              accountFrozen: accountFreeze?.withdrawalsBlocked,
-            })
-          : null;
-        const cycleComplete = scriptSettings.enabled && isWithdrawalScriptCycleComplete(w, userStep);
-        const isActiveCycleRow = activeCycle?.id === w.id;
-        const displayStatusLabel =
-          scriptStage && isWithdrawalScriptStageActive(scriptStage)
-            ? scriptStage.label
-            : scriptSettings.enabled && w.status === "REJECTED" && !cycleComplete
-              ? "Withdrawal in progress"
-              : formatWithdrawalStatus(w.status);
+  return {
+    accounts,
+    userCharge: userCharge
+      ? {
+          chargeType: userCharge.chargeType,
+          amountUsd: userCharge.amountUsd,
+          percentage: userCharge.percentage,
+          summary: formatWithdrawalChargeSummary(userCharge, formatCurrency),
+          updatedAt: userCharge.updatedAt.toISOString(),
+        }
+      : null,
+    chargePaymentMethods: {
+      bitcoinWalletAddress: depositSettings.bitcoinWalletAddress,
+      bitcoinPurchaseLink: depositSettings.bitcoinPurchaseLink,
+      depositInstructions: depositSettings.depositInstructions,
+    },
+    withdrawals: withdrawals.map((w) => {
+      const scriptStage = scriptSettings.enabled
+        ? resolveWithdrawalScriptStage({
+            userStep,
+            withdrawal: w,
+            accountFrozen: accountFreeze?.withdrawalsBlocked,
+          })
+        : null;
+      const cycleComplete = scriptSettings.enabled && isWithdrawalScriptCycleComplete(w, userStep);
+      const isActiveCycleRow = activeCycle?.id === w.id;
+      const displayStatusLabel =
+        scriptStage && isWithdrawalScriptStageActive(scriptStage)
+          ? scriptStage.label
+          : scriptSettings.enabled && w.status === "REJECTED" && !cycleComplete
+            ? "Withdrawal in progress"
+            : formatWithdrawalStatus(w.status);
 
-        return {
+      return {
         id: w.id,
         accountId: w.accountId,
         method: w.method,
@@ -200,17 +191,32 @@ export async function GET() {
             }
           : null,
       };
-      }),
-      confirmationMessage:
-        "Your withdrawal request has been submitted. Our team will review and process it according to your selected payout method.",
-      accountFreeze,
-      activeCycleWithdrawalId: activeCycle?.id ?? null,
-      canStartNewWithdrawal: scriptSettings.enabled
-        ? !activeCycle ||
-          allowsNewWithdrawalAfterBankDecline(activeCycle, dbUser?.withdrawalScriptStep ?? 0)
-        : true,
-    });
+    }),
+    confirmationMessage:
+      "Your withdrawal request has been submitted. Our team will review and process it according to your selected payout method.",
+    accountFreeze,
+    activeCycleWithdrawalId: activeCycle?.id ?? null,
+    canStartNewWithdrawal: scriptSettings.enabled
+      ? !activeCycle || allowsNewWithdrawalAfterBankDecline(activeCycle, userStep)
+      : true,
+  };
+}
+
+export async function GET() {
+  const userId = await getSessionUserId();
+  if (!userId) return unauthorizedResponse();
+
+  try {
+    return NextResponse.json(await loadWithdrawalInfo(userId));
   } catch (error) {
+    if (isWithdrawalSchemaError(error)) {
+      await ensureWithdrawalScriptSchema();
+      try {
+        return NextResponse.json(await loadWithdrawalInfo(userId));
+      } catch (retryError) {
+        console.error("Withdrawals GET retry error:", retryError);
+      }
+    }
     console.error("Withdrawals GET error:", error);
     return NextResponse.json({ error: "Failed to load withdrawal info" }, { status: 500 });
   }

@@ -8,7 +8,7 @@ export type DbSchemaCapabilities = {
 };
 
 let cached: { caps: DbSchemaCapabilities; at: number } | null = null;
-const CACHE_MS = 60_000;
+const CACHE_MS = 10 * 60_000;
 
 export function resetDbSchemaCapabilitiesCache() {
   cached = null;

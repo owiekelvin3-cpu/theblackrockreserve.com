@@ -159,8 +159,6 @@ export default function WithdrawalsPage() {
     const fresh = new URLSearchParams(window.location.search).get("fresh") === "1";
     if (!hashForm && !fresh) return;
 
-    load(true);
-
     const el = document.getElementById("withdraw-form");
     if (el) {
       window.requestAnimationFrame(() => {
@@ -171,7 +169,7 @@ export default function WithdrawalsPage() {
     if (fresh && typeof window.history.replaceState === "function") {
       window.history.replaceState(null, "", "/dashboard/withdrawals#withdraw-form");
     }
-  }, [loading, data]);
+  }, [loading]);
 
   useEffect(() => {
     const refresh = () => {

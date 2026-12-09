@@ -1,9 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { getSignedTransactionAmount } from "@/lib/transaction-amount";
 import { loadCounterpartiesForTransactions } from "@/lib/transaction-counterparty";
-import { getInvestedBalance, getProfitAvailability, getActivePendingProfitWithdrawal } from "@/lib/user-balances";
-import { ensureCheckingAndSavingsAccounts, getSavingsSummary } from "@/lib/savings-service";
-import { bankAccountNumberSelect, getDbSchemaCapabilities } from "@/lib/db-schema-capabilities";
+import { getProfitAvailability, getActivePendingProfitWithdrawal } from "@/lib/user-balances";
+import { ensureCheckingAndSavingsAccounts, getHighYieldSavingsApy } from "@/lib/savings-service";
 
 import { currencyFlag } from "@/lib/currency-flags";
 
@@ -13,27 +12,8 @@ export { currencyFlag };
 
 /** Ensure checking + savings accounts exist (legacy signups, admin users, etc.) */
 export async function ensureUserBankAccounts(userId: string) {
-  const { checking, savings } = await ensureCheckingAndSavingsAccounts(userId);
-  const caps = await getDbSchemaCapabilities();
-  const extra = await prisma.bankAccount.findMany({
-    where: {
-      userId,
-      id: { notIn: [checking.id, savings.id] },
-    },
-    orderBy: { createdAt: "asc" },
-    select: {
-      id: true,
-      userId: true,
-      name: true,
-      type: true,
-      currency: true,
-      balance: true,
-      createdAt: true,
-      updatedAt: true,
-      ...bankAccountNumberSelect(caps),
-    },
-  });
-  return [checking, savings, ...extra];
+  const { accounts } = await ensureCheckingAndSavingsAccounts(userId);
+  return accounts;
 }
 
 export async function getAccounts(userId: string) {
@@ -91,7 +71,7 @@ export async function getDashboardOverview(userId: string) {
   const now = new Date();
   const yearStart = new Date(now.getFullYear(), 0, 1);
 
-  const [accounts, investments, recentTransactions, yearTransactions, depositSettings, investedBalance, profitAvailability, pendingProfitWithdrawal, savings] =
+  const [accounts, investments, recentTransactions, yearTransactions, depositSettings, profitAvailability, pendingProfitWithdrawal, apyAnnualPercent] =
     await Promise.all([
       getAccounts(userId),
       getInvestments(userId),
@@ -99,17 +79,43 @@ export async function getDashboardOverview(userId: string) {
       prisma.transaction.findMany({
         where: { userId, createdAt: { gte: yearStart } },
         orderBy: { createdAt: "desc" },
+        take: 400,
+        select: { type: true, amount: true, description: true, createdAt: true },
       }),
       getPublicDepositSettings(),
-      getInvestedBalance(userId),
       getProfitAvailability(userId),
       getActivePendingProfitWithdrawal(userId),
-      getSavingsSummary(userId),
+      getHighYieldSavingsApy(),
     ]);
+  const investedBalance = investments.reduce((sum, i) => sum + i.value, 0);
+  const checkingRow = accounts.find((a) => a.type === "checking");
+  const savingsRow = accounts.find((a) => a.type === "savings");
+  const checkingBalance = checkingRow?.balance ?? 0;
+  const savingsBalance = savingsRow?.balance ?? 0;
+  const savings = {
+    checking: {
+      id: checkingRow?.id ?? "",
+      name: checkingRow?.name ?? "Primary Checking",
+      accountNumber: null,
+      currency: checkingRow?.currency ?? "USD",
+      balance: checkingBalance,
+      flag: currencyFlag(checkingRow?.currency ?? "USD"),
+    },
+    savings: {
+      id: savingsRow?.id ?? "",
+      name: savingsRow?.name ?? "High-Yield Savings",
+      accountNumber: null,
+      currency: savingsRow?.currency ?? "USD",
+      balance: savingsBalance,
+      flag: currencyFlag(savingsRow?.currency ?? "USD"),
+    },
+    availableToSave: checkingBalance,
+    savingsBalance,
+    apyAnnualPercent,
+    projectedAnnualYield: Math.round(savingsBalance * (apyAnnualPercent / 100) * 100) / 100,
+  };
   const { profitBalance, availableProfitBalance, lockedProfitBalance } = profitAvailability;
-
-  const checkingAccount = accounts.find((a) => a.type === "checking");
-  const totalBalance = checkingAccount?.balance ?? 0;
+  const totalBalance = checkingBalance;
 
   const currentMonthIndex = now.getMonth();
   const cashFlowData = MONTHS.slice(0, currentMonthIndex + 1).map((month, index) => {

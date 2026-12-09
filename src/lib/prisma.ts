@@ -13,9 +13,9 @@ function isServerlessRuntime() {
   return Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 }
 
-/** Vercel/Lambda: one connection per instance — higher limits exhaust Supabase pooler. */
+/** Vercel/Lambda: a few connections so Promise.all can overlap without exhausting the pooler. */
 function getPoolConnectionLimit() {
-  return isServerlessRuntime() ? 1 : 5;
+  return isServerlessRuntime() ? 3 : 5;
 }
 
 function enforceConnectionLimit(url: string, limit: number) {

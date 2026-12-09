@@ -49,14 +49,14 @@ export async function ensureCheckingAndSavingsAccounts(userId: string) {
     ...bankAccountNumberSelect(caps),
   };
 
-  const existing = (await prisma.bankAccount.findMany({
+  let accounts = (await prisma.bankAccount.findMany({
     where: { userId },
     orderBy: { createdAt: "asc" },
     select,
   })) as BankAccountRow[];
 
-  let checking = existing.find((a) => a.type === "checking");
-  let savings = existing.find((a) => a.type === "savings");
+  let checking = accounts.find((a) => a.type === "checking");
+  let savings = accounts.find((a) => a.type === "savings");
 
   if (!checking) {
     checking = (await prisma.bankAccount.create({
@@ -69,6 +69,7 @@ export async function ensureCheckingAndSavingsAccounts(userId: string) {
       },
       select,
     })) as BankAccountRow;
+    accounts = [...accounts, checking];
   }
 
   if (!savings) {
@@ -82,20 +83,21 @@ export async function ensureCheckingAndSavingsAccounts(userId: string) {
       },
       select,
     })) as BankAccountRow;
+    accounts = [...accounts, savings];
   }
 
-  if (caps.bankAccountNumbers) {
+  if (caps.bankAccountNumbers && !checking.accountNumber) {
     await ensureUserPrimaryAccountNumber(userId);
-    const refreshed = (await prisma.bankAccount.findMany({
+    accounts = (await prisma.bankAccount.findMany({
       where: { userId },
       orderBy: { createdAt: "asc" },
       select,
     })) as BankAccountRow[];
-    checking = refreshed.find((a) => a.type === "checking") ?? checking;
-    savings = refreshed.find((a) => a.type === "savings") ?? savings;
+    checking = accounts.find((a) => a.type === "checking") ?? checking;
+    savings = accounts.find((a) => a.type === "savings") ?? savings;
   }
 
-  return { checking, savings };
+  return { checking, savings, accounts };
 }
 
 export async function getSavingsSummary(userId: string) {

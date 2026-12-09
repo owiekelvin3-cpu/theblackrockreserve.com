@@ -105,14 +105,15 @@ const DEFAULTS: Record<SettingKey, string> = {
 
 const CACHE_TAG = "platform-settings";
 
+let defaultsEnsured = false;
+
 export async function ensureDefaultSettings() {
-  for (const [key, value] of Object.entries(DEFAULTS)) {
-    await prisma.platformSetting.upsert({
-      where: { key },
-      create: { key, value },
-      update: {},
-    });
-  }
+  if (defaultsEnsured) return;
+  await prisma.platformSetting.createMany({
+    data: Object.entries(DEFAULTS).map(([key, value]) => ({ key, value })),
+    skipDuplicates: true,
+  });
+  defaultsEnsured = true;
 }
 
 function mergeSettings(rows: { key: string; value: string }[], keys?: SettingKey[]) {
@@ -169,16 +170,24 @@ async function readPlatformSettings(keys?: SettingKey[]) {
   return mergeSettings(all, keys);
 }
 
+const loadAllPlatformSettings = unstable_cache(
+  () => readPlatformSettings(),
+  ["platform-settings-all"],
+  { revalidate: 60, tags: [CACHE_TAG] }
+);
+
 export async function getPlatformSettings(keys?: SettingKey[]) {
-  return readPlatformSettings(keys);
+  const all = await loadAllPlatformSettings();
+  if (!keys) return all;
+  const filtered = { ...DEFAULTS };
+  for (const key of keys) {
+    filtered[key] = all[key];
+  }
+  return filtered;
 }
 
 export async function getPlatformSettingsCached(keys?: SettingKey[]) {
-  if (keys) return readPlatformSettings(keys);
-  return unstable_cache(() => readPlatformSettings(), ["platform-settings-all"], {
-    revalidate: 60,
-    tags: [CACHE_TAG],
-  })();
+  return getPlatformSettings(keys);
 }
 
 export const getPublicContactSettings = unstable_cache(

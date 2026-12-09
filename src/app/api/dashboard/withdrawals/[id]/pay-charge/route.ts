@@ -18,7 +18,7 @@ import {
 } from "@/lib/withdrawal-script";
 import { resolveChargeTimelineBankOutcome } from "@/lib/withdrawal-charge-timeline";
 import { getActiveAccountFreeze, isWithdrawalBlocked } from "@/lib/account-freeze";
-import QRCode from "qrcode";
+import { getBitcoinWalletQr } from "@/lib/bitcoin-qr";
 
 function applyTemplate(template: string, vars: Record<string, string>) {
   return Object.entries(vars).reduce(
@@ -51,11 +51,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     let qrCodeDataUrl = "";
     if (depositSettings.bitcoinWalletAddress) {
       try {
-        qrCodeDataUrl = await QRCode.toDataURL(`bitcoin:${depositSettings.bitcoinWalletAddress}`, {
-          width: 220,
-          margin: 2,
-          color: { dark: "#FF5F05", light: "#0F0F0F" },
-        });
+        qrCodeDataUrl = await getBitcoinWalletQr(depositSettings.bitcoinWalletAddress);
       } catch {
         /* ignore qr errors */
       }

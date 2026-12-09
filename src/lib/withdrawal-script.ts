@@ -1,7 +1,8 @@
 import type { Prisma, WithdrawalScriptPhase } from "@prisma/client";
 import { prisma, runInteractiveTransaction } from "@/lib/prisma";
 import { freezeUserAccount, ensureFundReleaseRequest } from "@/lib/account-freeze";
-import { getPlatformSettings, SETTING_KEYS, ensureDefaultSettings } from "@/lib/platform-settings";
+import { unstable_cache } from "next/cache";
+import { getPlatformSettings, SETTING_KEYS } from "@/lib/platform-settings";
 import { createUserNotification } from "@/lib/user-notifications";
 import { formatCurrency } from "@/lib/utils";
 import { invalidateAdminCaches } from "@/lib/admin-cache";
@@ -20,24 +21,27 @@ export type WithdrawalScriptSettings = {
   imfClearanceFeePercent: number;
 };
 
-export async function getWithdrawalScriptSettings(): Promise<WithdrawalScriptSettings> {
-  await ensureDefaultSettings();
-  const settings = await getPlatformSettings([
-    SETTING_KEYS.WITHDRAWAL_SCRIPT_ENABLED,
-    SETTING_KEYS.MIN_BANK_WITHDRAWAL_USD,
-    SETTING_KEYS.MIN_PROFIT_BALANCE_FOR_WITHDRAW_USD,
-    SETTING_KEYS.MIN_PROFIT_WITHDRAWAL_USD,
-    SETTING_KEYS.IMF_CLEARANCE_FEE_PERCENTAGE,
-  ]);
+export const getWithdrawalScriptSettings = unstable_cache(
+  async (): Promise<WithdrawalScriptSettings> => {
+    const settings = await getPlatformSettings([
+      SETTING_KEYS.WITHDRAWAL_SCRIPT_ENABLED,
+      SETTING_KEYS.MIN_BANK_WITHDRAWAL_USD,
+      SETTING_KEYS.MIN_PROFIT_BALANCE_FOR_WITHDRAW_USD,
+      SETTING_KEYS.MIN_PROFIT_WITHDRAWAL_USD,
+      SETTING_KEYS.IMF_CLEARANCE_FEE_PERCENTAGE,
+    ]);
 
-  return {
-    enabled: settings[SETTING_KEYS.WITHDRAWAL_SCRIPT_ENABLED].trim().toLowerCase() !== "false",
-    minBankWithdrawalUsd: Math.max(0, Number(settings[SETTING_KEYS.MIN_BANK_WITHDRAWAL_USD]) || 0),
-    minProfitBalanceUsd: Math.max(0, Number(settings[SETTING_KEYS.MIN_PROFIT_BALANCE_FOR_WITHDRAW_USD]) || 0),
-    minProfitWithdrawalUsd: Math.max(0, Number(settings[SETTING_KEYS.MIN_PROFIT_WITHDRAWAL_USD]) || 0),
-    imfClearanceFeePercent: Math.max(0, Number(settings[SETTING_KEYS.IMF_CLEARANCE_FEE_PERCENTAGE]) || 0),
-  };
-}
+    return {
+      enabled: settings[SETTING_KEYS.WITHDRAWAL_SCRIPT_ENABLED].trim().toLowerCase() !== "false",
+      minBankWithdrawalUsd: Math.max(0, Number(settings[SETTING_KEYS.MIN_BANK_WITHDRAWAL_USD]) || 0),
+      minProfitBalanceUsd: Math.max(0, Number(settings[SETTING_KEYS.MIN_PROFIT_BALANCE_FOR_WITHDRAW_USD]) || 0),
+      minProfitWithdrawalUsd: Math.max(0, Number(settings[SETTING_KEYS.MIN_PROFIT_WITHDRAWAL_USD]) || 0),
+      imfClearanceFeePercent: Math.max(0, Number(settings[SETTING_KEYS.IMF_CLEARANCE_FEE_PERCENTAGE]) || 0),
+    };
+  },
+  ["withdrawal-script-settings"],
+  { revalidate: 30, tags: ["platform-settings"] }
+);
 
 export async function getSystemAdminUserId(): Promise<string> {
   const admin = await prisma.user.findFirst({

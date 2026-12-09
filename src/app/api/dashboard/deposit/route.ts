@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { unstable_cache } from "next/cache";
 import { getSessionUserId, unauthorizedResponse } from "@/lib/api-auth";
 import { DEPOSIT_SUCCESS_MESSAGE, formatDepositStatus } from "@/lib/deposit-status";
 import { getPublicDepositSettings } from "@/lib/platform-settings";
@@ -12,18 +11,7 @@ import { formatCurrency } from "@/lib/utils";
 import { prisma, runInteractiveTransaction } from "@/lib/prisma";
 import { createDepositRequest, listUserDepositRequests } from "@/lib/deposit-request-data";
 import { invalidateAdminCaches } from "@/lib/admin-cache";
-import QRCode from "qrcode";
-
-const getBitcoinQr = unstable_cache(
-  async (address: string) =>
-    QRCode.toDataURL(`bitcoin:${address}`, {
-      width: 220,
-      margin: 2,
-      color: { dark: "#FF5F05", light: "#0F0F0F" },
-    }),
-  ["bitcoin-wallet-qr"],
-  { revalidate: 3600, tags: ["platform-settings"] }
-);
+import { getBitcoinWalletQr } from "@/lib/bitcoin-qr";
 
 function resolveSuccessMessage(settingsMessage: string) {
   const trimmed = settingsMessage?.trim();
@@ -44,7 +32,7 @@ export async function GET() {
     let qrCodeDataUrl = "";
     if (settings.bitcoinWalletAddress) {
       try {
-        qrCodeDataUrl = await getBitcoinQr(settings.bitcoinWalletAddress);
+        qrCodeDataUrl = await getBitcoinWalletQr(settings.bitcoinWalletAddress);
       } catch (qrError) {
         console.error("QR code generation failed:", qrError);
       }

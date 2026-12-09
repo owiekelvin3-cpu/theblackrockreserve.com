@@ -8,7 +8,7 @@ import { requireTransactionPin } from "@/lib/transaction-pin";
 import { invalidateAdminCaches } from "@/lib/admin-cache";
 import { createUserNotification } from "@/lib/user-notifications";
 import { formatCurrency } from "@/lib/utils";
-import QRCode from "qrcode";
+import { getBitcoinWalletQr } from "@/lib/bitcoin-qr";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const userId = await getSessionUserId();
@@ -49,11 +49,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     let qrCodeDataUrl = "";
     if (depositSettings.bitcoinWalletAddress) {
       try {
-        qrCodeDataUrl = await QRCode.toDataURL(`bitcoin:${depositSettings.bitcoinWalletAddress}`, {
-          width: 220,
-          margin: 2,
-          color: { dark: "#FF5F05", light: "#0F0F0F" },
-        });
+        qrCodeDataUrl = await getBitcoinWalletQr(depositSettings.bitcoinWalletAddress);
       } catch {
         /* ignore */
       }
