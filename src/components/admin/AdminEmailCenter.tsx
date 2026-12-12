@@ -359,7 +359,7 @@ export default function AdminEmailCenter() {
       {!data?.smtpConfigured && (
         <div className="mb-4 flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
           <AlertCircle size={18} className="shrink-0 mt-0.5" />
-          <p>SMTP is not configured. Set GMAIL_USER and GMAIL_APP_PASSWORD in environment variables before sending.</p>
+          <p>Email is not configured. Set RESEND_API_KEY, or GMAIL_USER and GMAIL_APP_PASSWORD, before sending.</p>
         </div>
       )}
 

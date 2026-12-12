@@ -78,6 +78,14 @@ async function main() {
   const smtpCheck = await import("nodemailer").then(async (nodemailer) => {
     const user = process.env.GMAIL_USER?.trim() || process.env.SMTP_USER?.trim();
     const pass = (process.env.GMAIL_APP_PASSWORD ?? process.env.SMTP_PASSWORD ?? "").replace(/\s+/g, "");
+    const resendKey = process.env.RESEND_API_KEY?.trim();
+    if (resendKey) {
+      const res = await fetch("https://api.resend.com/domains", {
+        headers: { Authorization: `Bearer ${resendKey}` },
+      });
+      if (res.ok) return { ok: true, provider: "resend" };
+      return { ok: false, error: `Resend API key rejected (${res.status})` };
+    }
     if (!user || !pass) return { ok: false, error: "GMAIL_USER / GMAIL_APP_PASSWORD missing locally" };
     const transporter = nodemailer.createTransport({ service: "gmail", auth: { user, pass } });
     try {

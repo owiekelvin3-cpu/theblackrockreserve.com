@@ -15,7 +15,9 @@ export type SendEmailOptions = {
   }>;
 };
 
-export type EmailProvider = "smtp" | "none";
+export type EmailProvider = "smtp" | "resend" | "none";
+
+const SUPPORT_INBOX = "blackrockreservesupport@gmail.com";
 
 let smtpTransporter: nodemailer.Transporter<SMTPTransport.SentMessageInfo> | null = null;
 
@@ -36,21 +38,51 @@ export function getSmtpPassword(): string | null {
   return pass || null;
 }
 
+function getResendApiKey(): string | null {
+  return process.env.RESEND_API_KEY?.trim() || null;
+}
+
 export function getEmailProvider(): EmailProvider {
-  return getSmtpUser() && getSmtpPassword() ? "smtp" : "none";
+  if (getSmtpUser() && getSmtpPassword()) return "smtp";
+  if (getResendApiKey()) return "resend";
+  return "none";
 }
 
 export function isEmailConfigured(): boolean {
   return getEmailProvider() !== "none";
 }
 
+export function getSupportReplyTo(): string {
+  return (
+    process.env.NOTIFY_EMAIL?.trim() ||
+    process.env.GMAIL_USER?.trim() ||
+    SUPPORT_INBOX
+  );
+}
+
+function looksLikeGmailAddress(value: string) {
+  return /@gmail\.com\s*>?$/i.test(value) || /@googlemail\.com\s*>?$/i.test(value);
+}
+
 export function getFromAddress(): string {
-  if (process.env.EMAIL_FROM?.trim()) return process.env.EMAIL_FROM.trim();
+  const provider = getEmailProvider();
+  const configured = process.env.EMAIL_FROM?.trim();
+  const smtpUser = getSmtpUser();
 
-  const user = getSmtpUser();
-  if (user) return `"BlackrockReserve" <${user}>`;
+  if (provider === "smtp") {
+    if (configured && smtpUser && configured.toLowerCase().includes(smtpUser.toLowerCase())) {
+      return configured;
+    }
+    if (smtpUser) return `"Blackrock Reserve" <${smtpUser}>`;
+  }
 
-  return "BlackrockReserve <noreply@theblackrockreserve.com>";
+  if (provider === "resend") {
+    if (configured && !looksLikeGmailAddress(configured)) return configured;
+    return "Blackrock Reserve <onboarding@resend.dev>";
+  }
+
+  if (configured) return configured;
+  return `"Blackrock Reserve" <${SUPPORT_INBOX}>`;
 }
 
 function getSmtpTransporter() {
@@ -88,7 +120,7 @@ async function sendViaSmtp(options: SendEmailOptions) {
   await getSmtpTransporter().sendMail({
     from: getFromAddress(),
     to: options.to,
-    replyTo: options.replyTo,
+    replyTo: options.replyTo ?? getSupportReplyTo(),
     subject: options.subject,
     html: options.html,
     text: options.text,
@@ -102,6 +134,43 @@ async function sendViaSmtp(options: SendEmailOptions) {
   });
 }
 
+async function sendViaResend(options: SendEmailOptions) {
+  const key = getResendApiKey();
+  if (!key) throw new Error("RESEND_API_KEY is not set");
+
+  const payload: Record<string, unknown> = {
+    from: getFromAddress(),
+    to: [options.to],
+    reply_to: options.replyTo ?? getSupportReplyTo(),
+    subject: options.subject,
+    html: options.html,
+    text: options.text,
+  };
+
+  if (options.attachments?.length) {
+    payload.attachments = options.attachments.map((file) => ({
+      filename: file.filename,
+      content: file.content.toString("base64"),
+      content_type: file.contentType,
+      content_id: file.cid,
+    }));
+  }
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Email send failed (${res.status}): ${body.slice(0, 400)}`);
+  }
+}
+
 export async function sendEmail(
   options: SendEmailOptions
 ): Promise<{ sent: boolean; dev?: boolean; provider?: EmailProvider }> {
@@ -113,12 +182,16 @@ export async function sendEmail(
       return { sent: true, dev: true, provider: "none" };
     }
     throw new Error(
-      "Email service is not configured. Set GMAIL_USER and GMAIL_APP_PASSWORD in environment variables."
+      "Email service is not configured. Set GMAIL_USER and GMAIL_APP_PASSWORD, or RESEND_API_KEY."
     );
   }
 
-  await sendViaSmtp(options);
-  return { sent: true, provider: "smtp" };
+  if (provider === "smtp") {
+    await sendViaSmtp(options);
+  } else {
+    await sendViaResend(options);
+  }
+  return { sent: true, provider };
 }
 
 export function generateOtp(): string {

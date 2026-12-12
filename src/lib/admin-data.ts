@@ -551,12 +551,14 @@ export async function replyToContactMessage(params: {
   });
   if (!contact) throw new Error("Contact message not found");
 
-  const { isEmailConfigured, sendEmail } = await import("@/lib/email");
+  const { isEmailConfigured, sendEmail, getSupportReplyTo } = await import("@/lib/email");
   const { contactFormReplyEmail } = await import("@/lib/email-templates");
   const { getPublicContactSettings } = await import("@/lib/platform-settings");
 
   if (!isEmailConfigured()) {
-    throw new Error("Email is not configured. Set GMAIL_USER and GMAIL_APP_PASSWORD.");
+    throw new Error(
+      "Email is not configured. Set RESEND_API_KEY, or GMAIL_USER and GMAIL_APP_PASSWORD."
+    );
   }
 
   const siteUrl =
@@ -566,9 +568,7 @@ export async function replyToContactMessage(params: {
 
   const settings = await getPublicContactSettings().catch(() => null);
   const replyTo =
-    settings?.contactEmail?.trim() ||
-    process.env.NOTIFY_EMAIL?.trim() ||
-    "blackrockreservesupport@gmail.com";
+    settings?.contactEmail?.trim() || getSupportReplyTo();
 
   const mail = contactFormReplyEmail({
     name: contact.name,
