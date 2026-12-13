@@ -66,7 +66,8 @@ function loadChatMode(): ChatMode {
   if (typeof window === "undefined") return "bot";
   try {
     const raw = sessionStorage.getItem(MODE_KEY);
-    return raw === "human" ? "human" : "bot";
+    if (raw === "human" || raw === "bot") return raw;
+    return window.location.pathname.startsWith("/dashboard") ? "human" : "bot";
   } catch {
     return "bot";
   }
@@ -86,7 +87,7 @@ export default function ChatWidget() {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [humanMessages, setHumanMessages] = useState<ChatMessage[]>([]);
-  const [chatMode, setChatMode] = useState<ChatMode>("bot");
+  const [chatMode, setChatMode] = useState<ChatMode>(loadChatMode);
   const [humanLoading, setHumanLoading] = useState(false);
   const [humanSending, setHumanSending] = useState(false);
   const [suggestions, setSuggestions] = useState<ChatSuggestion[]>(welcome.suggestions ?? []);
@@ -110,7 +111,7 @@ export default function ChatWidget() {
   });
 
   openChatRef.current = () => {
-    if (isDashboard && isFrozen) {
+    if (isDashboard) {
       setChatMode("human");
       saveChatMode("human");
     }
@@ -236,7 +237,7 @@ export default function ChatWidget() {
     fetchHumanConversation().finally(() => setHumanLoading(false));
     const id = window.setInterval(() => {
       if (document.visibilityState === "visible") fetchHumanConversation();
-    }, 30_000);
+    }, 12_000);
     return () => window.clearInterval(id);
   }, [isDashboard, chatMode, open, fetchHumanConversation]);
 

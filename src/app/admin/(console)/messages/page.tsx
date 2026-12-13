@@ -158,6 +158,7 @@ export default function AdminMessagesPage() {
     () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches
   );
   const [search, setSearch] = useState("");
+  const [inboxFilter, setInboxFilter] = useState<"all" | "chat" | "contact">("all");
   const [thread, setThread] = useState<ConversationDetail | null>(null);
   const [threadLoading, setThreadLoading] = useState(false);
   const [threadError, setThreadError] = useState<string | null>(null);
@@ -198,8 +199,9 @@ export default function AdminMessagesPage() {
 
   const filteredInbox = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return inbox;
     return inbox.filter((item) => {
+      if (inboxFilter !== "all" && item.kind !== inboxFilter) return false;
+      if (!q) return true;
       if (item.kind === "chat") {
         const c = item.row;
         return (
@@ -216,7 +218,7 @@ export default function AdminMessagesPage() {
         m.message.toLowerCase().includes(q)
       );
     });
-  }, [inbox, search]);
+  }, [inbox, search, inboxFilter]);
 
   const selectedContact = useMemo(
     () =>
@@ -459,6 +461,35 @@ export default function AdminMessagesPage() {
                   aria-label="Search messages"
                 />
               </label>
+              <div className="admin-wa-filter-row" role="tablist" aria-label="Inbox type">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inboxFilter === "all"}
+                  className={`admin-wa-filter ${inboxFilter === "all" ? "admin-wa-filter-active" : ""}`}
+                  onClick={() => setInboxFilter("all")}
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inboxFilter === "chat"}
+                  className={`admin-wa-filter ${inboxFilter === "chat" ? "admin-wa-filter-active" : ""}`}
+                  onClick={() => setInboxFilter("chat")}
+                >
+                  Support chat{unreadChats > 0 ? ` (${unreadChats})` : ""}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inboxFilter === "contact"}
+                  className={`admin-wa-filter ${inboxFilter === "contact" ? "admin-wa-filter-active" : ""}`}
+                  onClick={() => setInboxFilter("contact")}
+                >
+                  Contact form
+                </button>
+              </div>
             </div>
 
             <div className="admin-wa-inbox">

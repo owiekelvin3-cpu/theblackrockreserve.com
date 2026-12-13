@@ -94,8 +94,11 @@ export function useAdminFetch<T>(
     error,
     loading,
     refresh: () => {
-      if (url) responseCache.delete(url);
-      load();
+      if (url) {
+        responseCache.delete(url);
+        inflight.delete(url);
+      }
+      load(true);
     },
     lastUpdated,
   };

@@ -179,7 +179,6 @@ export async function sendUserSupportMessage(
 }
 
 export async function getAdminSupportConversations() {
-  try {
     const conversations = await prisma.supportConversation.findMany({
       where: {
         messages: { some: { role: "USER" } },
@@ -223,10 +222,6 @@ export async function getAdminSupportConversations() {
         messageCount: c._count.messages,
       };
     });
-  } catch (error) {
-    console.error("Support conversations unavailable:", error);
-    return [];
-  }
 }
 
 export async function getAdminSupportConversation(
@@ -244,38 +239,33 @@ export async function getAdminSupportConversation(
     admin: { select: { name: true } },
     ...(includeAttachmentData ? { attachmentData: true as const } : {}),
   };
-  try {
-    const conversation = await prisma.supportConversation.findUnique({
-      where: { id },
-      include: {
-        user: { select: { id: true, name: true, email: true } },
-        messages: {
-          orderBy: { createdAt: "asc" },
-          select: messageSelect,
-        },
+  const conversation = await prisma.supportConversation.findUnique({
+    where: { id },
+    include: {
+      user: { select: { id: true, name: true, email: true } },
+      messages: {
+        orderBy: { createdAt: "asc" },
+        select: messageSelect,
       },
+    },
+  });
+
+  if (!conversation) return null;
+
+  if (conversation.adminUnread) {
+    await prisma.supportConversation.update({
+      where: { id },
+      data: { adminUnread: false },
     });
-
-    if (!conversation) return null;
-
-    if (conversation.adminUnread) {
-      await prisma.supportConversation.update({
-        where: { id },
-        data: { adminUnread: false },
-      });
-    }
-
-    return {
-      id: conversation.id,
-      status: conversation.status,
-      adminUnread: false,
-      user: conversation.user,
-      messages: conversation.messages.map((m) => mapMessage(m, { includeAttachmentData })),
-    };
-  } catch (error) {
-    console.error("getAdminSupportConversation error:", error);
-    return null;
   }
+
+  return {
+    id: conversation.id,
+    status: conversation.status,
+    adminUnread: false,
+    user: conversation.user,
+    messages: conversation.messages.map((m) => mapMessage(m, { includeAttachmentData })),
+  };
 }
 
 export async function sendAdminSupportReply(

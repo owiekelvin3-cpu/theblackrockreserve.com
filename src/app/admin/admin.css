@@ -1009,6 +1009,33 @@
 .admin-wa-search-wrap {
   padding: 0 0.75rem 0.75rem;
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.admin-wa-filter-row {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.admin-wa-filter {
+  flex: 1;
+  border: 1px solid var(--admin-border);
+  background: transparent;
+  color: var(--admin-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border-radius: 9999px;
+  padding: 0.4rem 0.35rem;
+  cursor: pointer;
+}
+
+.admin-wa-filter-active {
+  border-color: rgba(255, 95, 5, 0.45);
+  background: rgba(255, 95, 5, 0.12);
+  color: var(--admin-text);
 }
 
 .admin-wa-search {
@@ -1337,6 +1364,7 @@
 }
 
 .admin-wa-attach-preview {
+  flex-basis: 100%;
   width: 100%;
   display: flex;
   align-items: center;
@@ -1371,6 +1399,7 @@
 
 .admin-wa-compose-input-wrap {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 0.5rem;

@@ -53,12 +53,20 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const openChat = useCallback(() => {
     setShowWidget(true);
+    if (isDashboard) {
+      if (actionsRef.current) {
+        actionsRef.current.openHuman();
+      } else {
+        pendingOpenRef.current = "human";
+      }
+      return;
+    }
     if (actionsRef.current) {
       actionsRef.current.open();
     } else {
       pendingOpenRef.current = "default";
     }
-  }, []);
+  }, [isDashboard]);
 
   const openHumanSupport = useCallback(() => {
     setShowWidget(true);
